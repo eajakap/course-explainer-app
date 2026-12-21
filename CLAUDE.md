@@ -33,6 +33,8 @@ The application will be available at `http://127.0.0.1:5000`
 
 ### Running Tests
 
+Use the `venv/` interpreter: it is the only environment with Flask installed. The system `python` and the stray `.venv/` both fail with `ModuleNotFoundError: No module named 'flask'`. Without activating, run `venv/Scripts/python.exe -m unittest discover -s tests` (Windows).
+
 ```bash
 # Run all tests
 python -m unittest discover -s tests
@@ -62,18 +64,37 @@ The application follows a modular Flask design:
 2. **Template inheritance**: Templates use Jinja2's extends/block pattern with layout.html as the base template.
 3. **Manual route registration**: Routes are registered with `add_url_rule()` instead of `@app.route()` decorators, allowing view functions to be imported and registered separately.
 
+### Routes
+
+| URL | View | Notes |
+|-----|------|-------|
+| `/` | `index` | Lists all courses |
+| `/course/<course_id>` | `course` | Detail page; returns plain-text 404 for out-of-range IDs |
+| `/contact` | `contact` | GET renders the form; POST validates it on the server (see below) |
+
 ### Data Model
 
-- Course data is stored in-memory as a list of Course objects in models.py
+- Course data is stored in memory as a list of `Course` objects (title, description, instructor, duration, topics) in models.py
 - No database or persistence layer exists
 - To add new courses, modify the `courses` list in models.py
 
 ## Important Notes
 
-- The views.py module imports only `render_template` from Flask, maintaining loose coupling
-- Course IDs in URLs are currently just passed to templates but not used to look up actual Course objects
-- The .env file contains Flask configuration (FLASK_APP and FLASK_ENV)
-- Virtual environment (venv/) should not be committed to version control
+- **Course IDs are 1-based list positions**, not stable IDs: `course()` does `courses[int(course_id) - 1]`, and index.html builds links with `loop.index`. Reordering or inserting into `courses` changes every URL after that point, and tests such as `test_golang_course` (`/course/4`) depend on the order. A non-numeric ID raises `ValueError` (500), not a 404.
+- **Contact form** (`contact` in views.py): validates name (required), email (regex), and address (at least 10 characters) on the server; it re-renders `contact.html` with `errors` and the submitted values, or with `success=True`. Submissions are only `print`ed; nothing is stored.
+- **Imports are flat**: src/ modules import each other as top-level modules (`from views import ...`, `from models import courses`), so src/ must be on `sys.path`. `python src/app.py` handles that; tests/test_app.py inserts `../src` into `sys.path` before `from app import app`. Run commands from the repo root.
+- `.env` (FLASK_APP / FLASK_ENV) is gitignored and may not exist; `python src/app.py` doesn't need it (debug mode is set in `app.run(debug=True)`).
+
+## Project Claude Tooling
+
+`.claude/` holds tooling for this repo's workflow:
+- `ux-design-planner` agent: design a UI feature before coding it
+- `ui-designer` skill (with `references/design-system.md`): styling and layout work; follow its design system for CSS changes
+- `ui-testing-agent` agent: does the Playwright verification described below
+- `/implement_ui_user_story` and `/explain_this_file` commands
+- `settings.local.json` (committed, despite the name) registers `Stop` and `Notification` hooks that run `.claude/play_sound.py`, which plays `.claude/sounds/notification.mp3` via PowerShell and swallows all errors
+
+`.github/workflows/` runs Claude Code on GitHub: `claude.yml` responds to `@claude` mentions in issues/PRs, and `claude-code-review.yml` reviews every pull request automatically.
 
 ## Development Workflow
 

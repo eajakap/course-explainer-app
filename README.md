@@ -69,6 +69,11 @@ To run the tests, use:
 python -m unittest discover -s tests
 ```
 
+The Claude GitHub Actions workflows require a valid `CLAUDE_CODE_OAUTH_TOKEN`
+repository secret. GitHub does not provide repository secrets to workflows
+triggered by pull requests from forks, so the review workflow cannot
+authenticate for those pull requests.
+
 ## License
 
 This project is licensed under the MIT License.
